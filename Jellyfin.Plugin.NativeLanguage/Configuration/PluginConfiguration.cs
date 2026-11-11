@@ -59,6 +59,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LockName { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a value indicating whether matching items also get their metadata (plot, episode titles)
+    /// in the original language: their own metadata language is set to it and their metadata is refreshed.
+    /// </summary>
+    public bool MetadataInOriginalLanguage { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether changes are only logged, not saved.
     /// </summary>
     public bool DryRun { get; set; }

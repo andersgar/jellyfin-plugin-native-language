@@ -9,17 +9,22 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.IO;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.NativeLanguage;
 
 /// <summary>
 /// Gives movies and series in the configured original languages their original title, and locks it.
+/// Optionally also fetches their metadata in the original language.
 /// </summary>
 public class NativeTitleService
 {
     private readonly ILibraryManager _libraryManager;
+    private readonly IProviderManager _providerManager;
+    private readonly IFileSystem _fileSystem;
     private readonly TmdbLanguageClient _tmdb;
     private readonly ILogger<NativeTitleService> _logger;
     private readonly SemaphoreSlim _runLock = new(1, 1);
@@ -29,11 +34,20 @@ public class NativeTitleService
     /// Initializes a new instance of the <see cref="NativeTitleService"/> class.
     /// </summary>
     /// <param name="libraryManager">Library manager.</param>
+    /// <param name="providerManager">Provider manager, to refresh metadata.</param>
+    /// <param name="fileSystem">File system.</param>
     /// <param name="tmdb">TMDb client.</param>
     /// <param name="logger">Logger.</param>
-    public NativeTitleService(ILibraryManager libraryManager, TmdbLanguageClient tmdb, ILogger<NativeTitleService> logger)
+    public NativeTitleService(
+        ILibraryManager libraryManager,
+        IProviderManager providerManager,
+        IFileSystem fileSystem,
+        TmdbLanguageClient tmdb,
+        ILogger<NativeTitleService> logger)
     {
         _libraryManager = libraryManager;
+        _providerManager = providerManager;
+        _fileSystem = fileSystem;
         _tmdb = tmdb;
         _logger = logger;
     }
@@ -157,7 +171,8 @@ public class NativeTitleService
         var listed = ParseLanguages(config.Languages).Contains(language);
         var applies = config.Mode == LanguageMode.OnlyListed ? listed : !listed;
 
-        // Titles already in the library's metadata language are the original title anyway: leave them unlocked.
+        // Items already fetched in their original language (the library's language, or set by us earlier)
+        // have the original title anyway: leave them alone. This also ends the refresh we queue below.
         if (!applies || language == NormalizeLanguage(item.GetPreferredMetadataLanguage()))
         {
             return false;
@@ -165,22 +180,29 @@ public class NativeTitleService
 
         // Prefer Jellyfin's own original title; fall back to TMDb's.
         var target = !string.IsNullOrWhiteSpace(item.OriginalTitle) ? item.OriginalTitle.Trim() : info.OriginalTitle.Trim();
-        if (string.IsNullOrEmpty(target))
-        {
-            return false;
-        }
+        var hasTarget = !string.IsNullOrEmpty(target);
+        var needsRename = hasTarget && !string.Equals(item.Name, target, StringComparison.Ordinal);
+        var needsLock = hasTarget && config.LockName && !item.LockedFields.Contains(MetadataField.Name);
 
-        var locked = item.LockedFields.Contains(MetadataField.Name);
-        var needsRename = !string.Equals(item.Name, target, StringComparison.Ordinal);
-        var needsLock = config.LockName && !locked;
-        if (!needsRename && !needsLock)
+        // TMDb's own code ("no", not "nb"): that is the code TMDb keeps the translations under.
+        var metadataLanguage = config.MetadataInOriginalLanguage ? info.Language.Trim().ToLowerInvariant() : null;
+        if (!needsRename && !needsLock && metadataLanguage is null)
         {
             return false;
         }
 
         if (config.DryRun)
         {
-            _logger.LogInformation("Native Language (dry run): {Old} -> {New}", item.Name, target);
+            if (needsRename)
+            {
+                _logger.LogInformation("Native Language (dry run): {Old} -> {New}", item.Name, target);
+            }
+
+            if (metadataLanguage is not null)
+            {
+                _logger.LogInformation("Native Language (dry run): would fetch metadata for {Name} in {Language}", item.Name, metadataLanguage);
+            }
+
             return true;
         }
 
@@ -196,7 +218,30 @@ public class NativeTitleService
             item.LockedFields = item.LockedFields.Append(MetadataField.Name).ToArray();
         }
 
+        if (metadataLanguage is not null)
+        {
+            _logger.LogInformation("Native Language: fetching metadata for {Name} in {Language}", item.Name, metadataLanguage);
+            item.PreferredMetadataLanguage = metadataLanguage;
+        }
+
         await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+
+        if (metadataLanguage is not null)
+        {
+            // Same as "Refresh metadata → Replace all metadata": seasons and episodes inherit the series'
+            // language and are refreshed with it. The locked title stays. Images are only filled in.
+            _providerManager.QueueRefresh(
+                item.Id,
+                new MetadataRefreshOptions(new DirectoryService(_fileSystem))
+                {
+                    MetadataRefreshMode = MetadataRefreshMode.FullRefresh,
+                    ImageRefreshMode = MetadataRefreshMode.Default,
+                    ReplaceAllMetadata = true,
+                    ReplaceAllImages = false
+                },
+                RefreshPriority.Normal);
+        }
+
         return true;
     }
 

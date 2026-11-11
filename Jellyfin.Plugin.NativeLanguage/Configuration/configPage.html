@@ -55,6 +55,13 @@
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
+                            <input id="MetadataInOriginalLanguage" name="MetadataInOriginalLanguage" type="checkbox" is="emby-checkbox" />
+                            <span>Also fetch metadata in the original language</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Plots, taglines and episode titles in the original language too, where TMDb has them (missing ones come from your next metadata source, e.g. OMDb). Sets the item's own metadata language to its original language and refreshes its metadata, seasons and episodes included. To undo for one item, clear its metadata language under Edit metadata and untick this setting.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
                             <input id="DryRun" name="DryRun" type="checkbox" is="emby-checkbox" />
                             <span>Dry run</span>
                         </label>
@@ -72,7 +79,7 @@
         <script type="text/javascript">
             var NativeLanguageConfig = {
                 pluginUniqueId: '9a5c2017-843a-4c20-a6be-577aef403634',
-                checkboxes: ['Enabled', 'IncludeMovies', 'IncludeSeries', 'LockName', 'DryRun'],
+                checkboxes: ['Enabled', 'IncludeMovies', 'IncludeSeries', 'LockName', 'MetadataInOriginalLanguage', 'DryRun'],
                 texts: ['TmdbApiKey', 'Languages', 'Mode']
             };
 
