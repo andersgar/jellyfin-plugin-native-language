@@ -22,8 +22,9 @@ Jellyfin fetches every title in a library in one metadata language. If that lang
 
 - Looks up each movie's or series' original language on TMDb (once; results are cached), with Jellyfin's own TMDb key unless you set your own.
 - If it matches, sets the title to the original title and **locks** it, so metadata refreshes don't change it back. The sort title follows the new title.
+- Optionally (**Also fetch metadata in the original language**) it also sets the item's own metadata language to its original language and refreshes its metadata, so plots, taglines and episode titles come in that language too, where TMDb has them. Missing translations are filled in from your next metadata source (e.g. OMDb). It uses TMDb's own code (`no` for Norwegian, not `nb`), as that is where TMDb keeps the translations.
 - Runs by itself when a new item gets its metadata, and after every library scan. Run it by hand from **Dashboard → Scheduled Tasks → Apply native-language titles**.
-- Episodes and seasons are not touched.
+- Episodes and seasons keep their names, unless metadata in the original language is on: then they are refreshed in that language along with their series.
 
 ## Install
 
@@ -45,9 +46,10 @@ Tip: tick **Dry run** first and run the scheduled task. The log then lists what 
 | Languages | empty | ISO 639-1 codes, comma separated. `nb` and `nn` count as Norwegian (`no`). |
 | Movies / Series | on / on | |
 | Lock the title | on | Without the lock a metadata refresh can revert the title |
+| Also fetch metadata in the original language | off | Sets the item's metadata language to its original language and refreshes it, seasons and episodes included |
 | Dry run | off | Only log what would change |
 
-To undo a title, edit the item's metadata in Jellyfin, untick the locked *Name* field and refresh its metadata.
+To undo a title, edit the item's metadata in Jellyfin, untick the locked *Name* field and refresh its metadata. To bring an item's plot back to the library language, clear its *metadata language* in the same dialog and refresh it; untick the setting first, or the next scan switches it back.
 
 ## Compatibility
 
