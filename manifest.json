@@ -9,6 +9,30 @@
     "imageUrl": "https://raw.githubusercontent.com/andersgar/jellyfin-plugin-native-language/main/thumb.png",
     "versions": [
       {
+        "version": "1.3.0.121",
+        "changelog": "See https://github.com/andersgar/jellyfin-plugin-native-language/releases/tag/v1.3.0",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://github.com/andersgar/jellyfin-plugin-native-language/releases/download/v1.3.0/native-language_1.3.0.121.zip",
+        "checksum": "e9b52f125b7681b873ee477cebdbe5e6",
+        "timestamp": "2026-12-03T14:43:32Z"
+      },
+      {
+        "version": "1.3.0.11",
+        "changelog": "See https://github.com/andersgar/jellyfin-plugin-native-language/releases/tag/v1.3.0",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/andersgar/jellyfin-plugin-native-language/releases/download/v1.3.0/native-language_1.3.0.11.zip",
+        "checksum": "847b76fa62a676f13b174dddda2046de",
+        "timestamp": "2026-12-03T14:43:32Z"
+      },
+      {
+        "version": "1.3.0.10",
+        "changelog": "See https://github.com/andersgar/jellyfin-plugin-native-language/releases/tag/v1.3.0",
+        "targetAbi": "10.10.0.0",
+        "sourceUrl": "https://github.com/andersgar/jellyfin-plugin-native-language/releases/download/v1.3.0/native-language_1.3.0.10.zip",
+        "checksum": "143c9a0fdd4f48254bdc429aba3e9ceb",
+        "timestamp": "2026-12-03T14:43:32Z"
+      },
+      {
         "version": "1.2.0.121",
         "changelog": "See https://github.com/andersgar/jellyfin-plugin-native-language/releases/tag/v1.2.0",
         "targetAbi": "12.1.0.0",
