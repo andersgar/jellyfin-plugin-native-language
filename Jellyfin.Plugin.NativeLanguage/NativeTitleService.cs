@@ -171,9 +171,18 @@ public class NativeTitleService
         var listed = ParseLanguages(config.Languages).Contains(language);
         var applies = config.Mode == LanguageMode.OnlyListed ? listed : !listed;
 
-        // Items already fetched in their original language (the library's language, or set by us earlier)
-        // have the original title anyway: leave them alone. This also ends the refresh we queue below.
-        if (!applies || language == NormalizeLanguage(item.GetPreferredMetadataLanguage()))
+        if (!applies)
+        {
+            return false;
+        }
+
+        // Items whose metadata language is their original language (the library's language, or set by us earlier)
+        // normally have the original title already. It can still be a translation if they were fetched before the
+        // library's language was changed, so correct it when the language is listed, unless the title is locked.
+        // They are never locked or refreshed here, which also ends the refresh we queue below.
+        var inOriginalLanguage = language == NormalizeLanguage(item.GetPreferredMetadataLanguage());
+        if (inOriginalLanguage
+            && (config.Mode != LanguageMode.OnlyListed || item.LockedFields.Contains(MetadataField.Name)))
         {
             return false;
         }
@@ -182,10 +191,10 @@ public class NativeTitleService
         var target = !string.IsNullOrWhiteSpace(item.OriginalTitle) ? item.OriginalTitle.Trim() : info.OriginalTitle.Trim();
         var hasTarget = !string.IsNullOrEmpty(target);
         var needsRename = hasTarget && !string.Equals(item.Name, target, StringComparison.Ordinal);
-        var needsLock = hasTarget && config.LockName && !item.LockedFields.Contains(MetadataField.Name);
+        var needsLock = hasTarget && !inOriginalLanguage && config.LockName && !item.LockedFields.Contains(MetadataField.Name);
 
         // TMDb's own code ("no", not "nb"): that is the code TMDb keeps the translations under.
-        var metadataLanguage = config.MetadataInOriginalLanguage ? info.Language.Trim().ToLowerInvariant() : null;
+        var metadataLanguage = config.MetadataInOriginalLanguage && !inOriginalLanguage ? info.Language.Trim().ToLowerInvariant() : null;
         if (!needsRename && !needsLock && metadataLanguage is null)
         {
             return false;
