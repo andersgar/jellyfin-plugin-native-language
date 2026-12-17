@@ -20,12 +20,15 @@ Jellyfin fetches every title in a library in one metadata language. If that lang
    | Everything in its original language, except languages in other scripts | All except these | e.g. `ja,ko,zh,th,ar,he,ru` |
    | Everything in its original language | All except these | leave empty |
 
+   To include languages in other scripts but read their titles in Latin letters, turn on **Use romanized titles for other scripts**.
+
 3. Every movie or series that matches gets its original title; everything else is left alone. Titles whose original language is your library's metadata language normally have their original title already. If some still have a translated title, e.g. because they were added before you changed the library's language, use *Only these* and list that language too: those titles are then corrected, but not locked.
 
 ## How it works
 
 - Looks up each movie's or series' original language on TMDb (once; results are cached), with Jellyfin's own TMDb key unless you set your own.
 - If it matches, sets the title to the original title and **locks** it, so metadata refreshes don't change it back. The sort title follows the new title.
+- Optionally (**Use romanized titles for other scripts**) original titles in other scripts are romanized: *기생충* becomes *Gisaengchung*. The romanized title comes from TMDb's alternative titles. If TMDb has none, the item keeps the title in your library's metadata language. Original titles the plugin set earlier are replaced too, but titles you changed and locked yourself are not.
 - Optionally (**Also fetch metadata in the original language**) it also sets the item's own metadata language to its original language and refreshes its metadata, so plots, taglines and episode titles come in that language too, where TMDb has them. Missing translations are filled in from your next metadata source (e.g. OMDb). It uses TMDb's own code (`no` for Norwegian, not `nb`), as that is where TMDb keeps the translations.
 - Runs by itself when a new item gets its metadata, and after every library scan. Run it by hand from **Dashboard → Scheduled Tasks → Apply native-language titles**.
 - Episodes and seasons keep their names, unless metadata in the original language is on: then they are refreshed in that language along with their series.
@@ -50,6 +53,7 @@ Tip: tick **Dry run** first and run the scheduled task. The log then lists what 
 | Languages | empty | ISO 639-1 codes, comma separated. `nb` and `nn` count as Norwegian (`no`). |
 | Movies / Series | on / on | |
 | Lock the title | on | Without the lock a metadata refresh can revert the title |
+| Use romanized titles for other scripts | off | Latin letters instead of e.g. Korean, Japanese or Cyrillic, where TMDb has a romanized title |
 | Also fetch metadata in the original language | off | Sets the item's metadata language to its original language and refreshes it, seasons and episodes included |
 | Dry run | off | Only log what would change |
 

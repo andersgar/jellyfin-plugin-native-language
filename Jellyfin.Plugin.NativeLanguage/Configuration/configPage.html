@@ -55,6 +55,13 @@
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
+                            <input id="RomanizeTitles" name="RomanizeTitles" type="checkbox" is="emby-checkbox" />
+                            <span>Use romanized titles for other scripts</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Original titles in e.g. Korean, Japanese or Cyrillic are written in Latin letters, such as <em>Gisaengchung</em> instead of <em>&#44592;&#49373;&#52649;</em>. They come from TMDb's alternative titles; if TMDb has none, the title in your library's metadata language is kept.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
                             <input id="MetadataInOriginalLanguage" name="MetadataInOriginalLanguage" type="checkbox" is="emby-checkbox" />
                             <span>Also fetch metadata in the original language</span>
                         </label>
@@ -79,7 +86,7 @@
         <script type="text/javascript">
             var NativeLanguageConfig = {
                 pluginUniqueId: '9a5c2017-843a-4c20-a6be-577aef403634',
-                checkboxes: ['Enabled', 'IncludeMovies', 'IncludeSeries', 'LockName', 'MetadataInOriginalLanguage', 'DryRun'],
+                checkboxes: ['Enabled', 'IncludeMovies', 'IncludeSeries', 'LockName', 'RomanizeTitles', 'MetadataInOriginalLanguage', 'DryRun'],
                 texts: ['TmdbApiKey', 'Languages', 'Mode']
             };
 

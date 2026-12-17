@@ -65,6 +65,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool MetadataInOriginalLanguage { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether original titles in other scripts (e.g. Korean or Cyrillic) are
+    /// replaced by their romanized title. Without one, the title in the library's language is kept.
+    /// </summary>
+    public bool RomanizeTitles { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether changes are only logged, not saved.
     /// </summary>
     public bool DryRun { get; set; }
