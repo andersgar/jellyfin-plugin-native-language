@@ -20,7 +20,7 @@ Jellyfin fetches every title in a library in one metadata language. If that lang
    | Everything in its original language, except languages in other scripts | All except these | e.g. `ja,ko,zh,th,ar,he,ru` |
    | Everything in its original language | All except these | leave empty |
 
-3. Every movie or series that matches gets its original title; everything else is left alone. Titles whose original language already is your library's metadata language are never touched.
+3. Every movie or series that matches gets its original title; everything else is left alone. Titles whose original language is your library's metadata language normally have their original title already. If some still have a translated title, e.g. because they were added before you changed the library's language, use *Only these* and list that language too: those titles are then corrected, but not locked.
 
 ## How it works
 
