@@ -1,5 +1,9 @@
 # Native Language
 
+![The Jellyfin home page with English titles. The languages no,da,fr are entered in the plugin's settings and the task Apply native-language titles is run. Afterwards Sentimental Value is listed as Affeksjonsverdi, The Count of Monte Cristo as Le Comte de Monte-Cristo, The Chestnut Man as Kastanjemanden and Secrets We Keep as Reservatet, while the other titles stay in English.](docs/demo.gif)
+
+*With `no,da,fr` chosen, Norwegian, Danish and French movies and series get their original titles. Everything else stays in English.*
+
 A Jellyfin plugin that shows the **original title** for movies and series in the original languages you choose, while everything else keeps the title from your library's metadata language.
 
 Jellyfin fetches every title in a library in one metadata language. If that language is English, a French film you know by its French name is listed under its English title, and if it is French, every English film gets a French title too. This plugin lets you keep one metadata language for the library and make an exception for the languages you'd rather see in their original form.
