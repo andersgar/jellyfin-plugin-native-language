@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -44,6 +45,7 @@ public class TmdbLanguageClient
     /// <param name="tmdbId">TMDb id, if known.</param>
     /// <param name="tvdbId">TVDb id, used when the TMDb id is missing.</param>
     /// <param name="imdbId">IMDb id, used when the TMDb id is missing.</param>
+    /// <param name="withRomanizedTitle">Whether the romanized title is needed too.</param>
     /// <param name="apiKey">TMDb v3 API key or v4 read access token.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The info, or null when TMDb has no match.</returns>
@@ -52,6 +54,7 @@ public class TmdbLanguageClient
         string? tmdbId,
         string? tvdbId,
         string? imdbId,
+        bool withRomanizedTitle,
         string apiKey,
         CancellationToken cancellationToken)
     {
@@ -68,12 +71,14 @@ public class TmdbLanguageClient
 
         var key = kind + ":" + tmdbId;
         var cache = await LoadCacheAsync(cancellationToken).ConfigureAwait(false);
-        if (cache.TryGetValue(key, out var cached))
+        if (cache.TryGetValue(key, out var cached)
+            && (!withRomanizedTitle || cached.RomanizedTitle is not null || !RomanizedTitle.IsOtherScript(cached.OriginalTitle)))
         {
             return cached;
         }
 
-        using var doc = await GetJsonAsync(kind + "/" + tmdbId, apiKey, cancellationToken).ConfigureAwait(false);
+        var path = kind + "/" + tmdbId + (withRomanizedTitle ? "?append_to_response=alternative_titles" : string.Empty);
+        using var doc = await GetJsonAsync(path, apiKey, cancellationToken).ConfigureAwait(false);
         if (doc is null)
         {
             return null;
@@ -83,21 +88,73 @@ public class TmdbLanguageClient
         var info = new TmdbTitleInfo
         {
             Language = GetString(root, "original_language"),
-            OriginalTitle = GetString(root, isSeries ? "original_name" : "original_title")
+            OriginalTitle = GetString(root, isSeries ? "original_name" : "original_title"),
+            LibraryTitle = cached?.LibraryTitle
         };
 
+        if (withRomanizedTitle)
+        {
+            info.RomanizedTitle = RomanizedTitle.IsOtherScript(info.OriginalTitle)
+                ? RomanizedTitle.Pick(info.OriginalTitle, info.Language, GetCountries(root), GetAlternativeTitles(root, isSeries))
+                : string.Empty;
+        }
+
+        cache[key] = info;
+        await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
+        return info;
+    }
+
+    /// <summary>
+    /// Gets the title in a given language.
+    /// </summary>
+    /// <param name="isSeries">True for series, false for movies.</param>
+    /// <param name="tmdbId">TMDb id, if known.</param>
+    /// <param name="tvdbId">TVDb id, used when the TMDb id is missing.</param>
+    /// <param name="imdbId">IMDb id, used when the TMDb id is missing.</param>
+    /// <param name="language">The language.</param>
+    /// <param name="apiKey">TMDb v3 API key or v4 read access token.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The title, which is the original title when TMDb has no translation, or null when TMDb has no match.</returns>
+    public async Task<string?> GetTranslatedTitleAsync(
+        bool isSeries,
+        string? tmdbId,
+        string? tvdbId,
+        string? imdbId,
+        string language,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(tmdbId))
+        {
+            tmdbId = await FindTmdbIdAsync(isSeries, tvdbId, imdbId, apiKey, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(tmdbId))
+            {
+                return null;
+            }
+        }
+
+        var path = (isSeries ? "tv/" : "movie/") + tmdbId + "?language=" + Uri.EscapeDataString(language);
+        using var doc = await GetJsonAsync(path, apiKey, cancellationToken).ConfigureAwait(false);
+        return doc is null ? null : GetString(doc.RootElement, isSeries ? "name" : "title").Trim();
+    }
+
+    /// <summary>
+    /// Saves changes made to a <see cref="TmdbTitleInfo"/> from this client.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task SaveCacheAsync(CancellationToken cancellationToken)
+    {
+        var cache = await LoadCacheAsync(cancellationToken).ConfigureAwait(false);
         await _cacheLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            cache[key] = info;
             await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(cache), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _cacheLock.Release();
         }
-
-        return info;
     }
 
     private async Task<string?> FindTmdbIdAsync(
@@ -207,6 +264,20 @@ public class TmdbLanguageClient
         }
     }
 
+    private static List<string> GetCountries(JsonElement root) =>
+        root.TryGetProperty("origin_country", out var countries) && countries.ValueKind == JsonValueKind.Array
+            ? countries.EnumerateArray().Select(c => c.GetString() ?? string.Empty).ToList()
+            : new List<string>();
+
+    private static List<AlternativeTitle> GetAlternativeTitles(JsonElement root, bool isSeries) =>
+        root.TryGetProperty("alternative_titles", out var parent)
+        && parent.TryGetProperty(isSeries ? "results" : "titles", out var titles)
+        && titles.ValueKind == JsonValueKind.Array
+            ? titles.EnumerateArray()
+                .Select(t => new AlternativeTitle(GetString(t, "iso_3166_1"), GetString(t, "title"), GetString(t, "type").Trim()))
+                .ToList()
+            : new List<AlternativeTitle>();
+
     private static string GetString(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? string.Empty
@@ -227,4 +298,14 @@ public class TmdbTitleInfo
     /// Gets or sets the original title.
     /// </summary>
     public string OriginalTitle { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the romanized original title: empty when there is none, null when not looked up yet.
+    /// </summary>
+    public string? RomanizedTitle { get; set; }
+
+    /// <summary>
+    /// Gets or sets the title in the library's language, when it was locked for lack of a romanized title.
+    /// </summary>
+    public string? LibraryTitle { get; set; }
 }
